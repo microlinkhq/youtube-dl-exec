@@ -1,23 +1,29 @@
 'use strict'
 
+const { rmSync } = require('fs')
+const { text } = require('stream/consumers')
 const test = require('ava')
 
-const youtubedl = require('../src')
+const { create } = require('..')
+const echoArgvBinary = require('./helpers/echo-argv-binary')
 
 test('access to subprocess object', async t => {
-  const subprocess = youtubedl.exec(
-    'https://www.youtube.com/watch?v=2Z4m4lnjxkY',
-    {
-      dumpSingleJson: true
-    }
-  )
+  const { dir, binary } = echoArgvBinary()
+  t.teardown(() => rmSync(dir, { recursive: true, force: true }))
 
-  // The snapshot only needs the handle. A live yt-dlp holds the worker open.
-  t.teardown(() => {
-    const done = subprocess.catch(() => {})
-    subprocess.kill('SIGKILL')
-    return done
-  })
+  const url = 'https://example.com/watch?v=1'
+  const subprocess = create(binary).exec(url, { dumpSingleJson: true })
 
-  t.snapshot(Object.keys(subprocess))
+  t.true(Number.isInteger(subprocess.pid))
+  t.is(typeof subprocess.kill, 'function')
+
+  const [stdout, stderr, result] = await Promise.all([
+    text(subprocess.stdout),
+    text(subprocess.stderr),
+    subprocess
+  ])
+
+  t.deepEqual(JSON.parse(stdout), ['--dump-single-json', '--', url])
+  t.is(stderr, '')
+  t.is(result.exitCode, 0)
 })
