@@ -64,12 +64,7 @@ test('places an option-shaped url after -- so it stays positional', async t => {
 
   const url = '--version'
   const subprocess = create(binary).exec(url, { skipDownload: true })
-  t.deepEqual(subprocess.spawnargs, [
-    binary,
-    '--skip-download',
-    '--',
-    url
-  ])
+  t.deepEqual(subprocess.spawnargs, [binary, '--skip-download', '--', url])
 
   const { stdout } = await subprocess
   t.deepEqual(JSON.parse(stdout), ['--skip-download', '--', url])

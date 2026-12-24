@@ -1,23 +1,65 @@
 'use strict'
 
+const { once } = require('events')
+const { text } = require('stream/consumers')
 const test = require('ava')
 
-const youtubedl = require('../src')
+const { create } = require('..')
+
+const PRINT_ARGV = 'process.stdout.write(JSON.stringify(process.argv.slice(1)))'
+
+const SUBPROCESS_MEMBERS = [
+  'addListener',
+  'connected',
+  'emit',
+  'eventNames',
+  'exitCode',
+  'getMaxListeners',
+  'kill',
+  'killed',
+  'listenerCount',
+  'listeners',
+  'off',
+  'on',
+  'once',
+  'pid',
+  'prependListener',
+  'prependOnceListener',
+  'rawListeners',
+  'ref',
+  'removeAllListeners',
+  'removeListener',
+  'setMaxListeners',
+  'signalCode',
+  'spawnargs',
+  'spawnfile',
+  'stderr',
+  'stdin',
+  'stdio',
+  'stdout',
+  'unref'
+]
 
 test('access to subprocess object', async t => {
-  const subprocess = youtubedl.exec(
-    'https://www.youtube.com/watch?v=2Z4m4lnjxkY',
-    {
-      dumpSingleJson: true
-    }
+  const url = 'https://example.com/watch?v=1'
+  const subprocess = create(process.execPath).exec(url, { eval: PRINT_ARGV })
+
+  t.deepEqual(
+    SUBPROCESS_MEMBERS.filter(member => !(member in subprocess)),
+    []
   )
+  t.true(subprocess instanceof Promise)
+  t.true(Number.isInteger(subprocess.pid))
 
-  // The snapshot only needs the handle. A live yt-dlp holds the worker open.
-  t.teardown(() => {
-    const done = subprocess.catch(() => {})
-    subprocess.kill('SIGKILL')
-    return done
-  })
+  const [stdout, stderr, closed, result] = await Promise.all([
+    text(subprocess.stdout),
+    text(subprocess.stderr),
+    once(subprocess, 'close'),
+    subprocess
+  ])
 
-  t.snapshot(Object.keys(subprocess))
+  t.deepEqual(JSON.parse(stdout), [url])
+  t.is(stderr, '')
+  t.deepEqual(closed, [0, null])
+  t.is(result.exitCode, 0)
 })
