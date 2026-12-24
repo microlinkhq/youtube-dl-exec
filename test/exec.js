@@ -48,7 +48,7 @@ test('access to subprocess object', async t => {
     SUBPROCESS_MEMBERS.filter(member => !(member in subprocess)),
     []
   )
-  t.is(typeof subprocess.then, 'function')
+  t.true(subprocess instanceof Promise)
   t.true(Number.isInteger(subprocess.pid))
 
   const [stdout, stderr, closed, result] = await Promise.all([
